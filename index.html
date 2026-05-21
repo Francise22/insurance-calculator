@@ -1,0 +1,331 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>專業投資型保單試算系統 (精算完美版)</title>
+    <style>
+        body { 
+            font-family: 'Microsoft JhengHei', sans-serif; 
+            background-color: #121212; 
+            padding: 20px; 
+            color: #e0e0e0; 
+            margin: 0; 
+        }
+        .container { 
+            max-width: 1200px; 
+            margin: auto; 
+            background: #1e1e1e; 
+            padding: 20px; 
+            border-radius: 10px; 
+            box-shadow: 0 4px 15px rgba(0,0,0,0.5); 
+        }
+        h1 { 
+            text-align: center; 
+            color: #ffffff; 
+            font-size: 1.5em; 
+            margin-bottom: 20px;
+        }
+        .control-panel { 
+            display: flex; 
+            flex-wrap: wrap; 
+            gap: 15px; 
+            margin-bottom: 20px; 
+            padding: 15px; 
+            background: #2a2a2a; 
+            border-radius: 8px; 
+            border: 1px solid #333;
+        }
+        .input-group { 
+            flex: 1 1 150px; 
+            display: flex; 
+            flex-direction: column; 
+        }
+        label { 
+            font-weight: bold; 
+            margin-bottom: 5px; 
+            color: #b0b0b0; 
+            font-size: 0.9em; 
+        }
+        input, select { 
+            padding: 8px; 
+            border: 1px solid #444; 
+            border-radius: 4px; 
+            font-size: 15px; 
+            background-color: #333; 
+            color: #ffffff; 
+        }
+        input:focus, select:focus {
+            outline: none;
+            border-color: #4F81BD; 
+        }
+        .table-container { 
+            max-height: 65vh; 
+            overflow-y: auto; 
+            overflow-x: auto; 
+            border: 1px solid #333; 
+        }
+        table { 
+            width: 100%; 
+            border-collapse: collapse; 
+            min-width: 950px; 
+            background-color: #1a1a1a;
+        }
+        th, td { 
+            border: 1px solid #333; 
+            padding: 8px 10px; 
+            text-align: right; 
+        }
+        th { 
+            background-color: #294a73; 
+            color: #ffffff; 
+            text-align: center; 
+            position: sticky; 
+            top: 0; 
+            z-index: 1; 
+        }
+        tr:nth-child(even) {
+            background-color: #222222; 
+        }
+        tr:hover {
+            background-color: #2d2d2d; 
+        }
+        td.center { 
+            text-align: center; 
+            color: #aaa;
+        }
+        .highlight-red { color: #ff8533; font-weight: bold; } 
+        .highlight-blue { color: #4dadff; font-weight: bold; } 
+        .highlight-purple { color: #c084fc; font-weight: bold; } 
+        .highlight-green { color: #4ade80; font-weight: bold; } 
+        
+        @media (max-width: 600px) { 
+            th, td { padding: 6px; font-size: 12px; } 
+            .control-panel { flex-direction: column; } 
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h1>📊 投資型保單終身試算系統</h1>
+    
+    <div class="control-panel">
+        <div class="input-group">
+            <label>被保險人性別</label>
+            <select id="gender" onchange="calculate()">
+                <option value="M">男性</option>
+                <option value="F">女性</option>
+            </select>
+        </div>
+        <div class="input-group">
+            <label>投保年齡 (0-104)</label>
+            <input type="number" id="age" value="25" min="0" max="104" onchange="calculate()">
+        </div>
+        <div class="input-group">
+            <label>繳費年期 (年)</label>
+            <input type="number" id="payYears" value="25" min="1" max="105" onchange="calculate()">
+        </div>
+        <div class="input-group">
+            <label>預估年報酬率 (%)</label>
+            <input type="number" id="roi" value="6" step="0.5" onchange="calculate()">
+        </div>
+        <div class="input-group">
+            <label>基本保額 (元)</label>
+            <input type="number" id="sumAssured" value="4500000" step="100000" onchange="calculate()">
+        </div>
+        <div class="input-group">
+            <label>每年基本保費 (元)</label>
+            <input type="number" id="premium" value="120000" step="10000" onchange="calculate()">
+        </div>
+        <div class="input-group">
+            <label>每年加碼金額 (元)</label>
+            <input type="number" id="topUp" value="0" step="10000" onchange="calculate()">
+        </div>
+    </div>
+
+    <div class="table-container">
+        <table>
+            <thead>
+                <tr>
+                    <th>保單年度</th>
+                    <th>年齡</th>
+                    <th>繳入金額</th>
+                    <th>保費費用</th>
+                    <th>管理費</th>
+                    <th>保險成本</th>
+                    <th>帳戶價值</th>
+                    <th>身故保險金</th>
+                    <th>加碼金額</th>
+                    <th>特別紅利</th>
+                </tr>
+            </thead>
+            <tbody id="resultBody">
+                </tbody>
+        </table>
+    </div>
+</div>
+
+<script>
+    const ratesM = [
+        0.27, 0.16, 0.14, 0.12, 0.10, 0.10, 0.09, 0.09, 0.10, 0.10,
+        0.10, 0.11, 0.13, 0.15, 0.19, 0.25, 0.28, 0.32, 0.34, 0.36,
+        0.36, 0.37, 0.38, 0.39, 0.39, 0.41, 0.42, 0.43, 0.45, 0.47,
+        0.55, 0.58, 0.62, 0.67, 0.73, 0.81, 0.89, 0.97, 1.06, 1.16,
+        1.27, 1.39, 1.51, 1.64, 1.78, 2.01, 2.17, 2.34, 2.52, 2.71,
+        2.89, 3.10, 3.32, 3.56, 3.82, 4.22, 4.51, 4.84, 5.19, 5.57,
+        6.22, 6.67, 7.18, 7.74, 8.57, 9.39, 10.19, 11.12, 12.18, 13.36,
+        15.42, 16.86, 18.43, 20.14, 22.02, 23.90, 26.17, 28.66, 31.41, 34.40,
+        37.65, 41.15, 44.93, 49.04, 53.53, 58.46, 63.90, 69.89, 76.25, 82.96,
+        90.68, 99.60, 108.45, 118.10, 128.61, 140.07, 152.57, 166.19, 181.04, 197.23,
+        214.87, 233.56, 252.82, 273.28, 294.95, 317.80
+    ];
+
+    const ratesF = [
+        0.21, 0.12, 0.10, 0.09, 0.08, 0.07, 0.07, 0.07, 0.06, 0.06,
+        0.06, 0.06, 0.06, 0.07, 0.08, 0.11, 0.12, 0.13, 0.14, 0.15,
+        0.15, 0.16, 0.16, 0.17, 0.17, 0.20, 0.21, 0.22, 0.23, 0.24,
+        0.26, 0.28, 0.30, 0.32, 0.34, 0.37, 0.40, 0.43, 0.46, 0.50,
+        0.55, 0.59, 0.64, 0.69, 0.74, 0.85, 0.91, 0.98, 1.05, 1.13,
+        1.19, 1.27, 1.37, 1.46, 1.56, 1.80, 1.92, 2.06, 2.22, 2.41,
+        2.77, 3.01, 3.27, 3.57, 3.91, 4.67, 5.12, 5.66, 6.27, 6.97,
+        8.10, 9.00, 10.04, 11.21, 12.54, 13.61, 15.26, 17.12, 19.18, 21.47,
+        23.99, 26.76, 29.82, 33.22, 37.01, 41.28, 46.09, 51.51, 57.60, 64.40,
+        71.99, 80.42, 89.76, 100.11, 111.53, 124.14, 138.04, 153.31, 170.05, 188.36,
+        208.32, 229.99, 253.43, 278.66, 305.67, 334.39
+    ];
+
+    function formatNum(num) {
+        if (isNaN(num) || num === undefined || num === 0) return "0";
+        return Math.round(num).toLocaleString('en-US');
+    }
+
+    function calculate() {
+        const genderEl = document.getElementById('gender');
+        const ageEl = document.getElementById('age');
+        const payYearsEl = document.getElementById('payYears');
+        const roiEl = document.getElementById('roi');
+        const premiumEl = document.getElementById('premium');
+        const topUpEl = document.getElementById('topUp');
+        const sumAssuredEl = document.getElementById('sumAssured');
+        const tbody = document.getElementById('resultBody');
+
+        if (!tbody || !genderEl || !ageEl || !payYearsEl || !roiEl || !premiumEl || !topUpEl || !sumAssuredEl) return; 
+
+        const gender = genderEl.value;
+        const startAge = parseInt(ageEl.value) || 0;
+        const payYears = parseInt(payYearsEl.value) || 0;
+        const annualROI = (parseFloat(roiEl.value) || 0) / 100;
+        const annualPremium = parseFloat(premiumEl.value) || 0;
+        const topUpAmount = parseFloat(topUpEl.value) || 0;
+        const basicSum = parseFloat(sumAssuredEl.value) || 0;
+        
+        tbody.innerHTML = ''; 
+        
+        let prevAV = 0;
+        let cumulativePremium = 0; 
+        let totalYears = 104 - startAge + 1;
+
+        if (totalYears <= 0) return;
+
+        // 計算真實月報酬率公式: (1 + 年報酬率)^(1/12) - 1
+        const monthlyROI = Math.pow(1 + annualROI, 1/12) - 1;
+
+        for(let year = 1; year <= totalYears; year++) {
+            let currentAge = startAge + year - 1;
+            
+            let premiumPaid = (year <= payYears) ? annualPremium : 0;
+            let topUpPaid = (year <= payYears) ? topUpAmount : 0;
+            cumulativePremium += (premiumPaid + topUpPaid);
+            
+            let regularFeePct = 0;
+            if(year===1) regularFeePct = 0.598;
+            else if(year===2) regularFeePct = 0.448;
+            else if(year===3) regularFeePct = 0.348;
+            else if(year===4 || year===5) regularFeePct = 0.048;
+            let premiumCharge = (premiumPaid * regularFeePct) + (topUpPaid * 0.03);
+
+            let adminFee = 0;
+            if (cumulativePremium < 600000) adminFee = 1200;
+            else if (cumulativePremium < 1200000) adminFee = 600;
+
+            let bonus = 0;
+            if(year>=7 && year<=11) bonus = annualPremium * 0.02;
+            else if(year>=12 && year<=16) bonus = annualPremium * 0.03;
+            else if(year>=17 && year<=21) bonus = annualPremium * 0.05;
+            else if(year>=22 && year<=26) bonus = annualPremium * 0.20;
+
+            let multiple = 1.0;
+            if(currentAge <= 30) multiple = 2.1;
+            else if(currentAge <= 40) multiple = 1.8;
+            else if(currentAge <= 50) multiple = 1.6;
+            else if(currentAge <= 60) multiple = 1.3;
+            else if(currentAge <= 70) multiple = 1.2;
+            else if(currentAge <= 90) multiple = 1.05;
+
+            let rateArray = gender === 'M' ? ratesM : ratesF;
+            let rateIndex = currentAge;
+            if (rateIndex < 0) rateIndex = 0;
+            if (rateIndex >= rateArray.length) rateIndex = rateArray.length - 1;
+            let currentRate = rateArray[rateIndex]; // 這是「每萬危險保額的"每月"費率」
+
+            // --- 進入真實逐月精算迴圈 (1年跑12個月) ---
+            let yearlyTotalInsCost = 0;
+
+            for (let month = 1; month <= 12; month++) {
+                // 1. 每年的第 1 個月，才將保費、紅利入帳並扣除保費費用
+                if (month === 1) {
+                    prevAV += (premiumPaid + topUpPaid - premiumCharge + bonus);
+                }
+
+                // 2. 每月扣除管理費 (年費 / 12)
+                prevAV -= (adminFee / 12);
+                if (prevAV < 0) prevAV = 0; // 防呆：帳戶價值不為負
+
+                // 3. 逐月計算並扣除保險成本
+                let mInsCost = 0;
+                if (currentAge < 91) {
+                    // 淨危險保額 = 預期身故保險金 - 當下帳戶價值
+                    let expectedDB = Math.max(basicSum, prevAV * multiple);
+                    let naar = Math.max(0, expectedDB - prevAV);
+                    mInsCost = (naar / 10000) * currentRate; 
+                }
+                
+                prevAV -= mInsCost;
+                if (prevAV < 0) prevAV = 0;
+                yearlyTotalInsCost += mInsCost; // 累加整年的保險成本用於表格顯示
+
+                // 4. 月底計息
+                prevAV = prevAV * (1 + monthlyROI);
+            }
+            // --- 該年度 12 個月跑完了 ---
+
+            // 結算期末數字 (四捨五入顯示)
+            let endAV = Math.round(prevAV);
+            let displayInsCost = Math.round(yearlyTotalInsCost);
+            let deathBenefit = (currentAge >= 91) ? endAV : Math.max(basicSum, endAV * multiple); 
+
+            let row = `<tr>
+                <td class="center">${year}</td>
+                <td class="center">${currentAge}</td>
+                <td>${formatNum(premiumPaid)}</td>
+                <td>${formatNum(premiumCharge)}</td>
+                <td>${formatNum(adminFee)}</td>
+                <td style="color:#f1c40f; font-weight:bold;">${formatNum(displayInsCost)}</td>
+                <td class="highlight-red">${formatNum(endAV)}</td>
+                <td class="highlight-blue">${formatNum(deathBenefit)}</td>
+                <td class="highlight-purple">${formatNum(topUpPaid)}</td>
+                <td class="highlight-green">${formatNum(bonus)}</td>
+            </tr>`;
+            tbody.innerHTML += row;
+        }
+    }
+    
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', calculate);
+    } else {
+        calculate();
+    }
+</script>
+</body>
+</html>
